@@ -3,13 +3,13 @@ import {
   extractPdfUrls,
   linkupFetch,
   linkupResearch,
-  linkupSearch,
 } from "@/lib/linkup";
+import { search } from "@/lib/search";
 import { generateSafeContext } from "@/lib/sanitization";
 import { PdfSource, Report } from "@/lib/types";
 
 export async function runTeaser(domain: string) {
-  const results = await linkupSearch({
+  const results = await search({
     query: `Find a concise company overview and GTM signals for ${domain}. Look for pricing pages, signup flows, and engineering or hiring posts.`,
     depth: "standard",
   });
@@ -47,7 +47,7 @@ export async function runTeaser(domain: string) {
 }
 
 export async function runCommercial(domain: string) {
-  const results = await linkupSearch({
+  const results = await search({
     query: `Find ${domain} pricing page, signup flow, free trial, and sales/demo CTAs. Extract evidence of self-serve vs sales-led onboarding, pricing tiers, and conversion funnel.`,
     depth: "deep",
   });
@@ -95,7 +95,7 @@ export async function runCommercial(domain: string) {
 }
 
 export async function runTechnical(domain: string) {
-  const results = await linkupSearch({
+  const results = await search({
     query: `Find engineering blog posts, job listings, GitHub repos, and technical stack signals for ${domain}. Focus on languages, cloud infrastructure, databases, and vendor dependencies.`,
     depth: "standard",
   });
@@ -145,11 +145,11 @@ export async function runTechnical(domain: string) {
 export async function runEsg(domain: string) {
   // ── Parallel: web search + search for ESG/sustainability PDF reports ──
   const [results, pdfSearch] = await Promise.all([
-    linkupSearch({
+    search({
       query: `Find sustainability reports, ESG disclosures, carbon emissions data, DEI initiatives, and CSR statements for ${domain}. Look for Scope 1/2/3 emissions and supplier sustainability.`,
       depth: "standard",
     }),
-    linkupSearch({
+    search({
       query: `${domain} sustainability report ESG report CSR PDF filetype:pdf`,
       depth: "fast",
     }),
@@ -219,7 +219,7 @@ export async function runEsg(domain: string) {
 }
 
 export async function runAiAct(domain: string) {
-  const results = await linkupSearch({
+  const results = await search({
     query: `Find public AI features, AI governance policies, data privacy practices, bias testing, and EU AI Act compliance statements for ${domain}. Look for automated decision-making disclosures.`,
     depth: "deep",
   });
@@ -263,7 +263,7 @@ export async function runAiAct(domain: string) {
 }
 
 export async function runCompetitors(domain: string) {
-  const results = await linkupSearch({
+  const results = await search({
     query: `Who are the main competitors of ${domain}? Find competitive landscape, market positioning, market share data, and how ${domain} differentiates. Include direct and indirect competitors.`,
     depth: "deep",
   });
@@ -362,16 +362,16 @@ export async function runRedFlags(domain: string) {
 export async function runFinancial(domain: string) {
   // ── Step 1: standard search for funding + revenue ──
   const [fundingResults, revenueResults, pdfSearchResults] = await Promise.all([
-    linkupSearch({
+    search({
       query: `Find funding rounds, investors, valuation, and capital raised by ${domain}. Look for Series A/B/C, IPO status, and notable investors.`,
       depth: "deep",
     }),
-    linkupSearch({
+    search({
       query: `Find revenue estimates, ARR, growth rate, profitability, and financial metrics for ${domain}. Look for public filings, press releases, and analyst reports.`,
       depth: "standard",
     }),
     // ── Step 2: search specifically for PDF annual reports / 10-K filings ──
-    linkupSearch({
+    search({
       query: `${domain} annual report 10-K SEC filing PDF investor relations filetype:pdf`,
       depth: "fast",
     }),
@@ -442,11 +442,11 @@ export async function runFinancial(domain: string) {
 
 export async function runLeadership(domain: string) {
   const [leaderResults, cultureResults] = await Promise.all([
-    linkupSearch({
+    search({
       query: `Find CEO, CTO, CFO, founders, and key executives at ${domain}. Look for leadership team bios, LinkedIn profiles, and previous roles.`,
       depth: "deep",
     }),
-    linkupSearch({
+    search({
       query: `Find employee reviews, company culture, Glassdoor ratings, engineering culture, and work environment for ${domain}.`,
       depth: "standard",
     }),
@@ -495,7 +495,7 @@ export async function runLeadership(domain: string) {
 }
 
 export async function runMarketSizing(domain: string) {
-  const results = await linkupSearch({
+  const results = await search({
     query: `Find total addressable market (TAM), serviceable addressable market (SAM), market size estimates, industry growth rate, and market trends for the industry that ${domain} operates in. Include analyst reports and market research.`,
     depth: "deep",
   });
@@ -746,7 +746,7 @@ export function calculateRiskScores(report: Report) {
 // ─────────────────────────────────────────────────────────────────
 export async function runAnnualReport(domain: string) {
   // Step 1 — find the PDF URL
-  const pdfSearch = await linkupSearch({
+  const pdfSearch = await search({
     query: `${domain} annual report 2024 2023 10-K investor relations PDF filetype:pdf site:sec.gov OR site:ir.${domain} OR site:investors.${domain}`,
     depth: "fast",
   });
