@@ -1,11 +1,9 @@
 import { runGatewayJson } from "@/lib/aiGateway";
 import {
   extractPdfUrls,
-  linkupResearch,
 } from "@/lib/linkup";
-import { search } from "@/lib/search";
+import { fetchUrl, research, search } from "@/lib/search";
 import { generateSafeContext } from "@/lib/sanitization";
-import { fetchUrl } from "@/lib/search";
 import { PdfSource, Report } from "@/lib/types";
 
 export async function runTeaser(domain: string) {
@@ -313,14 +311,14 @@ export async function runCompetitors(domain: string) {
 }
 
 export async function runRedFlags(domain: string) {
-  // ── Powered by Linkup /research "investigate" — deeper risk surfacing ──
-  const research = await linkupResearch({
+  // ── Powered by research() abstraction — Linkup /research or Tavily fan-out ──
+  const researchResult = await research({
     query: `Investigate every risk, controversy, lawsuit, regulatory action, data breach, layoff, negative press, customer complaint, and security incident involving ${domain}. Surface every red flag an investor must know.`,
     mode: "investigate",
     depth: "S",
   });
 
-  const sources = research.sources.map((s) => s.url);
+  const sources = researchResult.sources.map((s) => s.url);
 
   const schemaHint =
     '{"dealBreakers":["string"],"warnings":["string"],"lawsuits":["string"],"dataBreaches":["string"],"layoffs":"string|null","regulatoryActions":["string"],"overallSeverity":"Critical|High|Medium|Low|None","notes":"string"}';
@@ -337,7 +335,7 @@ export async function runRedFlags(domain: string) {
   }>({
     system:
       "You are a risk analyst performing due diligence. Surface every potential red flag an investor should know about. Distinguish between deal-breakers and warnings. Be specific with dates and details.",
-    prompt: `Surface all red flags and deal-breaker risks for ${domain}.\n\nDeep research synthesis:\n${research.answer}`,
+    prompt: `Surface all red flags and deal-breaker risks for ${domain}.\n\nDeep research synthesis:\n${researchResult.answer}`,
     schemaHint,
   });
 
@@ -781,18 +779,18 @@ export async function runAnnualReport(domain: string) {
     }
   }
 
-  // Step 3 — if no PDF found, fall back to /research "investigate"
+  // Step 3 — if no PDF found, fall back to research() abstraction
   let researchContext = pdfContent;
   const sources: string[] = pdfSources.map((p) => p.url);
 
   if (!researchContext) {
-    const research = await linkupResearch({
+    const researchResult = await research({
       query: `What are the key financial highlights, revenue, profit, risk factors, and strategic opportunities from ${domain}'s most recent annual report or 10-K filing?`,
       mode: "answer",
       depth: "S",
     });
-    researchContext = research.answer;
-    research.sources.forEach((s) => sources.push(s.url));
+    researchContext = researchResult.answer;
+    researchResult.sources.forEach((s) => sources.push(s.url));
   }
 
   const schemaHint =
