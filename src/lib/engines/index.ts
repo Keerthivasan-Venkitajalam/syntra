@@ -1,15 +1,13 @@
 import { runGatewayJson } from "@/lib/aiGateway";
 import {
   extractPdfUrls,
-  linkupFetch,
-  linkupResearch,
-  linkupSearch,
 } from "@/lib/linkup";
+import { fetchUrl, research, search } from "@/lib/search";
 import { generateSafeContext } from "@/lib/sanitization";
 import { PdfSource, Report } from "@/lib/types";
 
 export async function runTeaser(domain: string) {
-  const results = await linkupSearch({
+  const results = await search({
     query: `Find a concise company overview and GTM signals for ${domain}. Look for pricing pages, signup flows, and engineering or hiring posts.`,
     depth: "standard",
   });
@@ -47,7 +45,7 @@ export async function runTeaser(domain: string) {
 }
 
 export async function runCommercial(domain: string) {
-  const results = await linkupSearch({
+  const results = await search({
     query: `Find ${domain} pricing page, signup flow, free trial, and sales/demo CTAs. Extract evidence of self-serve vs sales-led onboarding, pricing tiers, and conversion funnel.`,
     depth: "deep",
   });
@@ -95,7 +93,7 @@ export async function runCommercial(domain: string) {
 }
 
 export async function runTechnical(domain: string) {
-  const results = await linkupSearch({
+  const results = await search({
     query: `Find engineering blog posts, job listings, GitHub repos, and technical stack signals for ${domain}. Focus on languages, cloud infrastructure, databases, and vendor dependencies.`,
     depth: "standard",
   });
@@ -145,11 +143,11 @@ export async function runTechnical(domain: string) {
 export async function runEsg(domain: string) {
   // ── Parallel: web search + search for ESG/sustainability PDF reports ──
   const [results, pdfSearch] = await Promise.all([
-    linkupSearch({
+    search({
       query: `Find sustainability reports, ESG disclosures, carbon emissions data, DEI initiatives, and CSR statements for ${domain}. Look for Scope 1/2/3 emissions and supplier sustainability.`,
       depth: "standard",
     }),
-    linkupSearch({
+    search({
       query: `${domain} sustainability report ESG report CSR PDF filetype:pdf`,
       depth: "fast",
     }),
@@ -158,14 +156,14 @@ export async function runEsg(domain: string) {
   const sources = results.results.map((item) => item.url);
   const pdfSources: PdfSource[] = [];
 
-  // ── Fetch sustainability report PDF via Linkup /fetch (PDF-capable) ──
+  // ── Fetch sustainability report PDF via fetchUrl (Linkup or Tavily) ──
   const pdfUrls = extractPdfUrls(pdfSearch.results);
   let pdfContext = "";
   for (const pdfUrl of pdfUrls.slice(0, 1)) {
     try {
-      const fetched = await linkupFetch(pdfUrl);
+      const fetched = await fetchUrl(pdfUrl);
       if (fetched.content) {
-        pdfContext = `\n\nSUSTAINABILITY REPORT (PDF via Linkup /fetch):\nSource: ${pdfUrl}\n${fetched.content.slice(0, 2500)}`;
+        pdfContext = `\n\nSUSTAINABILITY REPORT (PDF):\nSource: ${pdfUrl}\n${fetched.content.slice(0, 2500)}`;
         pdfSources.push({ url: pdfUrl, title: fetched.title ?? "Sustainability Report", fetched: true });
         sources.push(pdfUrl);
       }
@@ -219,7 +217,7 @@ export async function runEsg(domain: string) {
 }
 
 export async function runAiAct(domain: string) {
-  const results = await linkupSearch({
+  const results = await search({
     query: `Find public AI features, AI governance policies, data privacy practices, bias testing, and EU AI Act compliance statements for ${domain}. Look for automated decision-making disclosures.`,
     depth: "deep",
   });
@@ -263,7 +261,7 @@ export async function runAiAct(domain: string) {
 }
 
 export async function runCompetitors(domain: string) {
-  const results = await linkupSearch({
+  const results = await search({
     query: `Who are the main competitors of ${domain}? Find competitive landscape, market positioning, market share data, and how ${domain} differentiates. Include direct and indirect competitors.`,
     depth: "deep",
   });
@@ -313,14 +311,14 @@ export async function runCompetitors(domain: string) {
 }
 
 export async function runRedFlags(domain: string) {
-  // ── Powered by Linkup /research "investigate" — deeper risk surfacing ──
-  const research = await linkupResearch({
+  // ── Powered by research() abstraction — Linkup /research or Tavily fan-out ──
+  const researchResult = await research({
     query: `Investigate every risk, controversy, lawsuit, regulatory action, data breach, layoff, negative press, customer complaint, and security incident involving ${domain}. Surface every red flag an investor must know.`,
     mode: "investigate",
     depth: "S",
   });
 
-  const sources = research.sources.map((s) => s.url);
+  const sources = researchResult.sources.map((s) => s.url);
 
   const schemaHint =
     '{"dealBreakers":["string"],"warnings":["string"],"lawsuits":["string"],"dataBreaches":["string"],"layoffs":"string|null","regulatoryActions":["string"],"overallSeverity":"Critical|High|Medium|Low|None","notes":"string"}';
@@ -337,7 +335,7 @@ export async function runRedFlags(domain: string) {
   }>({
     system:
       "You are a risk analyst performing due diligence. Surface every potential red flag an investor should know about. Distinguish between deal-breakers and warnings. Be specific with dates and details.",
-    prompt: `Surface all red flags and deal-breaker risks for ${domain}.\n\nDeep research synthesis:\n${research.answer}`,
+    prompt: `Surface all red flags and deal-breaker risks for ${domain}.\n\nDeep research synthesis:\n${researchResult.answer}`,
     schemaHint,
   });
 
@@ -362,16 +360,16 @@ export async function runRedFlags(domain: string) {
 export async function runFinancial(domain: string) {
   // ── Step 1: standard search for funding + revenue ──
   const [fundingResults, revenueResults, pdfSearchResults] = await Promise.all([
-    linkupSearch({
+    search({
       query: `Find funding rounds, investors, valuation, and capital raised by ${domain}. Look for Series A/B/C, IPO status, and notable investors.`,
       depth: "deep",
     }),
-    linkupSearch({
+    search({
       query: `Find revenue estimates, ARR, growth rate, profitability, and financial metrics for ${domain}. Look for public filings, press releases, and analyst reports.`,
       depth: "standard",
     }),
     // ── Step 2: search specifically for PDF annual reports / 10-K filings ──
-    linkupSearch({
+    search({
       query: `${domain} annual report 10-K SEC filing PDF investor relations filetype:pdf`,
       depth: "fast",
     }),
@@ -381,14 +379,14 @@ export async function runFinancial(domain: string) {
   const sources = allResults.map((item) => item.url);
   const pdfSources: PdfSource[] = [];
 
-  // ── Step 3: Fetch the first PDF found via Linkup /fetch (PDF-capable) ──
+  // ── Step 3: Fetch the first PDF found via fetchUrl (Linkup or Tavily) ──
   const pdfUrls = extractPdfUrls(pdfSearchResults.results);
   let pdfContext = "";
   for (const pdfUrl of pdfUrls.slice(0, 1)) {
     try {
-      const fetched = await linkupFetch(pdfUrl);
+      const fetched = await fetchUrl(pdfUrl);
       if (fetched.content) {
-        pdfContext = `\n\nANNUAL REPORT / FILING (PDF via Linkup /fetch):\nSource: ${pdfUrl}\n${fetched.content.slice(0, 3000)}`;
+        pdfContext = `\n\nANNUAL REPORT / FILING (PDF):\nSource: ${pdfUrl}\n${fetched.content.slice(0, 3000)}`;
         pdfSources.push({ url: pdfUrl, title: fetched.title ?? "Annual Report", fetched: true });
         sources.push(pdfUrl);
       }
@@ -442,11 +440,11 @@ export async function runFinancial(domain: string) {
 
 export async function runLeadership(domain: string) {
   const [leaderResults, cultureResults] = await Promise.all([
-    linkupSearch({
+    search({
       query: `Find CEO, CTO, CFO, founders, and key executives at ${domain}. Look for leadership team bios, LinkedIn profiles, and previous roles.`,
       depth: "deep",
     }),
-    linkupSearch({
+    search({
       query: `Find employee reviews, company culture, Glassdoor ratings, engineering culture, and work environment for ${domain}.`,
       depth: "standard",
     }),
@@ -495,7 +493,7 @@ export async function runLeadership(domain: string) {
 }
 
 export async function runMarketSizing(domain: string) {
-  const results = await linkupSearch({
+  const results = await search({
     query: `Find total addressable market (TAM), serviceable addressable market (SAM), market size estimates, industry growth rate, and market trends for the industry that ${domain} operates in. Include analyst reports and market research.`,
     depth: "deep",
   });
@@ -737,16 +735,16 @@ export function calculateRiskScores(report: Report) {
 }
 
 // ─────────────────────────────────────────────────────────────────
-// runAnnualReport — new engine powered by Linkup /fetch PDF + /research
+// runAnnualReport — new engine powered by fetchUrl (Linkup or Tavily) + /research
 //
 // Finds the company's most recent annual report or 10-K filing as a PDF,
-// fetches it with the Linkup /fetch endpoint (PDF-capable), and extracts
+// fetches it with fetchUrl (Linkup /fetch or Tavily Extract), and extracts
 // key financial and strategic highlights directly from the document.
 // Falls back to /research if no PDF is found.
 // ─────────────────────────────────────────────────────────────────
 export async function runAnnualReport(domain: string) {
   // Step 1 — find the PDF URL
-  const pdfSearch = await linkupSearch({
+  const pdfSearch = await search({
     query: `${domain} annual report 2024 2023 10-K investor relations PDF filetype:pdf site:sec.gov OR site:ir.${domain} OR site:investors.${domain}`,
     depth: "fast",
   });
@@ -765,10 +763,10 @@ export async function runAnnualReport(domain: string) {
   let pdfContent = "";
   const pdfSources: PdfSource[] = [];
 
-  // Step 2 — fetch the PDF via Linkup /fetch
+  // Step 2 — fetch the PDF via fetchUrl (Linkup or Tavily)
   for (const url of pdfUrls) {
     try {
-      const fetched = await linkupFetch(url);
+      const fetched = await fetchUrl(url);
       if (fetched.content && fetched.content.length > 200) {
         documentTitle = fetched.title ?? "Annual Report";
         documentUrl = url;
@@ -781,18 +779,18 @@ export async function runAnnualReport(domain: string) {
     }
   }
 
-  // Step 3 — if no PDF found, fall back to /research "investigate"
+  // Step 3 — if no PDF found, fall back to research() abstraction
   let researchContext = pdfContent;
   const sources: string[] = pdfSources.map((p) => p.url);
 
   if (!researchContext) {
-    const research = await linkupResearch({
+    const researchResult = await research({
       query: `What are the key financial highlights, revenue, profit, risk factors, and strategic opportunities from ${domain}'s most recent annual report or 10-K filing?`,
       mode: "answer",
       depth: "S",
     });
-    researchContext = research.answer;
-    research.sources.forEach((s) => sources.push(s.url));
+    researchContext = researchResult.answer;
+    researchResult.sources.forEach((s) => sources.push(s.url));
   }
 
   const schemaHint =
