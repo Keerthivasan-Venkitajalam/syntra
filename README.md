@@ -20,6 +20,7 @@
 [![Linkup](https://img.shields.io/badge/Powered%20by-Linkup-E8944A?style=flat-square)](https://linkup.so)
 [![Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-000000?style=flat-square&logo=vercel)](https://vercel.com)
 [![Built in 96h](https://img.shields.io/badge/Built%20Solo-96%20Hours-blueviolet?style=flat-square)](https://github.com/Keerthivasan-Venkitajalam/syntra)
+[![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-1F6FEB?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik00IDRoMTF2MmgtMTF6TTQgOWgxNnYyaC0xNnpNNCAxNGgxNnYyaC0xNnpNNCAxOWgxMXYyaC0xMXoiLz48L3N2Zz4=&logoColor=white)](https://deepwiki.com/Keerthivasan-Venkitajalam/syntra)
 
 <br/>
 
