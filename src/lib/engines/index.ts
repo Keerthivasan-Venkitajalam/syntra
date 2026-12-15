@@ -1,11 +1,11 @@
 import { runGatewayJson } from "@/lib/aiGateway";
 import {
   extractPdfUrls,
-  linkupFetch,
   linkupResearch,
 } from "@/lib/linkup";
 import { search } from "@/lib/search";
 import { generateSafeContext } from "@/lib/sanitization";
+import { fetchUrl } from "@/lib/search";
 import { PdfSource, Report } from "@/lib/types";
 
 export async function runTeaser(domain: string) {
@@ -158,14 +158,14 @@ export async function runEsg(domain: string) {
   const sources = results.results.map((item) => item.url);
   const pdfSources: PdfSource[] = [];
 
-  // ── Fetch sustainability report PDF via Linkup /fetch (PDF-capable) ──
+  // ── Fetch sustainability report PDF via fetchUrl (Linkup or Tavily) ──
   const pdfUrls = extractPdfUrls(pdfSearch.results);
   let pdfContext = "";
   for (const pdfUrl of pdfUrls.slice(0, 1)) {
     try {
-      const fetched = await linkupFetch(pdfUrl);
+      const fetched = await fetchUrl(pdfUrl);
       if (fetched.content) {
-        pdfContext = `\n\nSUSTAINABILITY REPORT (PDF via Linkup /fetch):\nSource: ${pdfUrl}\n${fetched.content.slice(0, 2500)}`;
+        pdfContext = `\n\nSUSTAINABILITY REPORT (PDF):\nSource: ${pdfUrl}\n${fetched.content.slice(0, 2500)}`;
         pdfSources.push({ url: pdfUrl, title: fetched.title ?? "Sustainability Report", fetched: true });
         sources.push(pdfUrl);
       }
@@ -381,14 +381,14 @@ export async function runFinancial(domain: string) {
   const sources = allResults.map((item) => item.url);
   const pdfSources: PdfSource[] = [];
 
-  // ── Step 3: Fetch the first PDF found via Linkup /fetch (PDF-capable) ──
+  // ── Step 3: Fetch the first PDF found via fetchUrl (Linkup or Tavily) ──
   const pdfUrls = extractPdfUrls(pdfSearchResults.results);
   let pdfContext = "";
   for (const pdfUrl of pdfUrls.slice(0, 1)) {
     try {
-      const fetched = await linkupFetch(pdfUrl);
+      const fetched = await fetchUrl(pdfUrl);
       if (fetched.content) {
-        pdfContext = `\n\nANNUAL REPORT / FILING (PDF via Linkup /fetch):\nSource: ${pdfUrl}\n${fetched.content.slice(0, 3000)}`;
+        pdfContext = `\n\nANNUAL REPORT / FILING (PDF):\nSource: ${pdfUrl}\n${fetched.content.slice(0, 3000)}`;
         pdfSources.push({ url: pdfUrl, title: fetched.title ?? "Annual Report", fetched: true });
         sources.push(pdfUrl);
       }
@@ -737,10 +737,10 @@ export function calculateRiskScores(report: Report) {
 }
 
 // ─────────────────────────────────────────────────────────────────
-// runAnnualReport — new engine powered by Linkup /fetch PDF + /research
+// runAnnualReport — new engine powered by fetchUrl (Linkup or Tavily) + /research
 //
 // Finds the company's most recent annual report or 10-K filing as a PDF,
-// fetches it with the Linkup /fetch endpoint (PDF-capable), and extracts
+// fetches it with fetchUrl (Linkup /fetch or Tavily Extract), and extracts
 // key financial and strategic highlights directly from the document.
 // Falls back to /research if no PDF is found.
 // ─────────────────────────────────────────────────────────────────
@@ -765,10 +765,10 @@ export async function runAnnualReport(domain: string) {
   let pdfContent = "";
   const pdfSources: PdfSource[] = [];
 
-  // Step 2 — fetch the PDF via Linkup /fetch
+  // Step 2 — fetch the PDF via fetchUrl (Linkup or Tavily)
   for (const url of pdfUrls) {
     try {
-      const fetched = await linkupFetch(url);
+      const fetched = await fetchUrl(url);
       if (fetched.content && fetched.content.length > 200) {
         documentTitle = fetched.title ?? "Annual Report";
         documentUrl = url;
